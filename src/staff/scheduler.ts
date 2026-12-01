@@ -80,7 +80,7 @@ export function startPayrollScheduler(deps: PayrollSchedulerDeps) {
       if (done) return null;
       log.info({ month }, 'scheduled payroll run starting');
       return await reporter.run(month, PAYROLL_SCHEDULE_ACTOR, at, {
-        notifyEmployees: true,
+        notifyEmployees: false, // 2026-12-01: employees are no longer DMed automatically (§8)
         skipWhenEmpty: true,
       });
     } catch (err) {

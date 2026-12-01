@@ -94,11 +94,11 @@ describe('payroll calculation (§7–8)', () => {
     expect(line.shiftCount).toBe(4);
   });
 
-  it('lists open, unpriced and pending items without paying them', () => {
+  it('lists open and pending items without paying them; shifts before the first wage use it', () => {
     const { svc } = setup();
     const e = hire(svc, 'Ua', '王小明', 200, tp('2026-11-10', 8));
     const open = addShift(svc, e.id, tp('2026-11-20', 9), null);
-    const early = addShift(svc, e.id, tp('2026-11-05', 9), tp('2026-11-05', 12)); // before any wage
+    addShift(svc, e.id, tp('2026-11-05', 9), tp('2026-11-05', 12)); // before the first wage (11/10) → 200
     addShift(svc, e.id, tp('2026-11-21', 9), tp('2026-11-21', 12));
     svc.register('Ub', '李小華', 'Cg', tp('2026-11-25', 9));
     svc.requestCorrection(
@@ -113,13 +113,13 @@ describe('payroll calculation (§7–8)', () => {
     expect(line.openShifts.map((s) => [s.shiftId, s.displayId, s.date])).toEqual([
       [open, 'S0001', '2026-11-20'],
     ]);
-    expect(line.unpricedShifts.map((s) => s.shiftId)).toEqual([early]);
-    expect(line).toMatchObject({ shiftCount: 1, totalMinutes: 180, pay: 600 });
+    expect(line.unpricedShifts).toEqual([]);
+    expect(line).toMatchObject({ shiftCount: 2, totalMinutes: 360, pay: 1200 });
     expect(r.pending.registrations).toEqual([{ employeeId: 2, displayId: 'E002', name: '李小華' }]);
     expect(r.pending.corrections).toMatchObject([
       { displayId: 'R001', employeeDisplayId: 'E001', name: '王小明', kind: 'out' },
     ]);
-    expect(r.pending.shiftIssues).toBe(2);
+    expect(r.pending.shiftIssues).toBe(1);
     expect(r.hasPending).toBe(true);
     expect(r.employees.map((l) => l.displayId)).toEqual(['E001']); // pending E002 not paid
   });
@@ -195,13 +195,19 @@ describe('payroll helpers', () => {
     expect(w.to.toISOString()).toBe(tp('2026-12-07', 0).toISOString());
   });
 
-  it('picks the latest effective rate, newest row on ties', () => {
+  it('picks the latest effective rate, newest row on ties; before the first rate, the first rate', () => {
     const rows = [
       { id: 1, effective_from: '2026-11-01', hourly_wage: 200 },
       { id: 3, effective_from: '2026-12-01', hourly_wage: 220 },
       { id: 2, effective_from: '2026-12-01', hourly_wage: 210 },
     ] as WageRateRow[];
-    expect(wageOn(rows, '2026-10-31')).toBeUndefined();
+    expect(wageOn(rows, '2026-10-31')?.hourly_wage).toBe(200); // before any rate → first rate
+    expect(wageOn([], '2026-10-31')).toBeUndefined();
+    const tie = [
+      { id: 4, effective_from: '2026-11-12', hourly_wage: 190 },
+      { id: 5, effective_from: '2026-11-12', hourly_wage: 196 },
+    ] as WageRateRow[];
+    expect(wageOn(tie, '2026-11-02')?.hourly_wage).toBe(196);
     expect(wageOn(rows, '2026-11-30')?.hourly_wage).toBe(200);
     expect(wageOn(rows, '2026-12-01')?.hourly_wage).toBe(220);
   });

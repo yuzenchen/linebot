@@ -124,10 +124,23 @@ export function payrollShiftWindow(month: Month): { from: Date; to: Date } {
   };
 }
 
-/** Wage in force on `date` from rows of one employee (latest `effective_from <= date`, ties → newest). */
+/**
+ * Wage in force on `date` from rows of one employee (latest `effective_from <= date`, ties →
+ * newest). §7: a date before the employee's first rate (e.g. a 補卡 for a day before the
+ * registration was approved) uses that first rate (earliest `effective_from`, ties → newest).
+ * Undefined only when the employee has no rate at all.
+ */
 export function wageOn(rates: WageRateRow[], date: LocalDate): WageRateRow | undefined {
   let best: WageRateRow | undefined;
+  let first: WageRateRow | undefined;
   for (const r of rates) {
+    if (
+      !first ||
+      r.effective_from < first.effective_from ||
+      (r.effective_from === first.effective_from && r.id > first.id)
+    ) {
+      first = r;
+    }
     if (r.effective_from > date) continue;
     if (
       !best ||
@@ -137,7 +150,7 @@ export function wageOn(rates: WageRateRow[], date: LocalDate): WageRateRow | und
       best = r;
     }
   }
-  return best;
+  return best ?? first;
 }
 
 /** Round half-up of `numerator / HOUR_MS` using integer-safe arithmetic. */

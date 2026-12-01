@@ -506,21 +506,13 @@ describe('staff profile: monthly payroll', () => {
     const p2 = s.makeProfile();
     await p2.start?.();
     const sent = s.take();
+    // §8 (2026-12-01): the scheduled run only sends the summary to the admins; no employee DMs.
     const summary = [...SUMMARY];
-    summary[2] = `${summary[2]}｜未加好友，未通知`;
     expect(texts(sent)).toEqual([
-      `push:Uwang:${WANG_DM}`,
-      `push:Ulee:${[
-        '2026-11 薪資（12/15 發薪）',
-        '李小華｜0 班｜0 小時 0 分',
-        '應發 NT$0',
-        '另有 1 班未下班，未計入，請用補卡補下班時間',
-        '明細請輸入：我的打卡 2026-11',
-      ].join('\n')}`,
       `push:${A1}:${summary.join('\n')}`,
       `push:${A2}:${summary.join('\n')}`,
     ]);
-    expect(sent.some((m) => m.to === GROUP)).toBe(false);
+    expect(sent.some((m) => m.to === GROUP || m.to === 'Uwang' || m.to === 'Ulee')).toBe(false);
     const runs = s.seed.repo.payrollRuns.listForMonth('2026-11');
     expect(runs.map((r) => r.triggered_by)).toEqual(['schedule']);
     await p2.stop?.();

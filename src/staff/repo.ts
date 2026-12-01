@@ -159,7 +159,12 @@ export function createStaffRepo(db: Database) {
     ),
     all: db.prepare('SELECT * FROM wage_rates ORDER BY employee_id, effective_from, id'),
     on: db.prepare(
-      'SELECT * FROM wage_rates WHERE employee_id = ? AND effective_from <= ? ORDER BY effective_from DESC, id DESC LIMIT 1',
+      // §7: the latest rate in force on the date; before the first rate, the first rate.
+      `SELECT * FROM wage_rates WHERE employee_id = @employeeId
+       ORDER BY CASE WHEN effective_from <= @date THEN 0 ELSE 1 END,
+                CASE WHEN effective_from <= @date THEN effective_from END DESC,
+                effective_from ASC, id DESC
+       LIMIT 1`,
     ),
   };
   const live = 'deleted_at IS NULL';
@@ -287,9 +292,9 @@ export function createStaffRepo(db: Database) {
       },
       listForEmployee: (employeeId: number) => wage.forEmployee.all(employeeId) as WageRateRow[],
       listAll: () => wage.all.all() as WageRateRow[],
-      /** Rate in force on Taipei `date` (latest `effective_from <= date`; ties → newest row). */
+      /** Rate in force on Taipei `date` (same rule as `payroll.wageOn`, incl. the first-rate fallback). */
       rateOn: (employeeId: number, date: LocalDate) =>
-        wage.on.get(employeeId, date) as WageRateRow | undefined,
+        wage.on.get({ employeeId, date }) as WageRateRow | undefined,
     },
     shifts: {
       insert(s: InsertShiftInput, now: Date): number {

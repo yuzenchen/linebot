@@ -33,7 +33,8 @@ describe('registration (§4)', () => {
       belowMinimum: false,
     });
     expect(svc.wageOn(1, D)).toBe(200);
-    expect(svc.wageOn(1, '2026-11-11')).toBeNull();
+    expect(svc.wageOn(1, '2026-11-11')).toBe(200); // before the first rate → first rate (§7)
+    expect(svc.repo.wages.rateOn(1, '2026-11-11')?.hourly_wage).toBe(200);
     expect(svc.register('Ua', 'x', 'Cg', tp(D, 12)).kind).toBe('alreadyActive');
     expect(svc.approveRegistration(ADMIN, 1, 200, tp(D, 12)).kind).toBe('notPending');
     expect(svc.approveRegistration(ADMIN, 9, 200, tp(D, 12))).toEqual({ kind: 'notFound' });
